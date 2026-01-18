@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TIC-TAC-TOE - Arcade Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Press Start 2P', monospace;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Scanline overlay effect */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        /* Dot pattern background */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: radial-gradient(#FFD700 1px, transparent 1px);
+            background-size: 50px 50px;
+            opacity: 0.03;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .container {
+            text-align: center;
+            padding: 20px;
+        }
+
+        /* Title with arcade flicker effect */
+        .title {
+            color: #FFD700;
+            font-size: 2.5rem;
+            text-shadow:
+                0 0 10px #FFD700,
+                0 0 20px #FFD700,
+                0 0 30px #FFD700,
+                0 0 40px #FFA500;
+            margin-bottom: 10px;
+            animation: flicker 3s infinite;
+            letter-spacing: 4px;
+        }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            92% { opacity: 1; }
+            93% { opacity: 0.8; }
+            94% { opacity: 1; }
+            95% { opacity: 0.9; }
+            96% { opacity: 1; }
+        }
+
+        .subtitle {
+            color: #00FFFF;
+            font-size: 0.7rem;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px #00FFFF;
+            letter-spacing: 2px;
+        }
+
+        /* Score display */
+        .scoreboard {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-bottom: 20px;
+        }
+
+        .score-box {
+            padding: 15px 25px;
+            border: 4px solid #2121DE;
+            border-radius: 4px;
+            background: rgba(33, 33, 222, 0.1);
+        }
+
+        .score-box.player-x {
+            border-color: #FFD700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.3);
+        }
+
+        .score-box.player-o {
+            border-color: #00FFFF;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.3);
+        }
+
+        .score-label {
+            font-size: 0.8rem;
+            margin-bottom: 8px;
+        }
+
+        .player-x .score-label {
+            color: #FFD700;
+            text-shadow: 0 0 10px #FFD700;
+        }
+
+        .player-o .score-label {
+            color: #00FFFF;
+            text-shadow: 0 0 10px #00FFFF;
+        }
+
+        .score-value {
+            font-size: 1.5rem;
+            color: #FFF;
+            text-shadow: 0 0 10px #FFF;
+        }
+
+        /* Current player indicator */
+        .turn-indicator {
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .turn-text {
+            color: #FFF;
+        }
+
+        .turn-player {
+            animation: pulse 1s infinite;
+        }
+
+        .turn-player.x {
+            color: #FFD700;
+            text-shadow: 0 0 10px #FFD700;
+        }
+
+        .turn-player.o {
+            color: #00FFFF;
+            text-shadow: 0 0 10px #00FFFF;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        /* Game board - PacMan maze style */
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 8px;
+            padding: 15px;
+            background: #000;
+            border: 6px solid #2121DE;
+            border-radius: 8px;
+            box-shadow:
+                0 0 20px rgba(33, 33, 222, 0.5),
+                inset 0 0 20px rgba(33, 33, 222, 0.2);
+            margin: 0 auto 30px;
+        }
+
+        .cell {
+            width: 100px;
+            height: 100px;
+            background: #111;
+            border: 4px solid #2121DE;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .cell:hover:not(.taken) {
+            background: #1a1a1a;
+            box-shadow:
+                0 0 15px rgba(33, 33, 222, 0.8),
+                inset 0 0 15px rgba(33, 33, 222, 0.3);
+            transform: scale(1.02);
+        }
+
+        .cell.taken {
+            cursor: not-allowed;
+        }
+
+        .cell .marker {
+            animation: placeMarker 0.3s ease-out;
+        }
+
+        @keyframes placeMarker {
+            0% {
+                transform: scale(0);
+                opacity: 0;
+            }
+            50% {
+                transform: scale(1.2);
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .cell .x {
+            color: #FFD700;
+            text-shadow:
+                0 0 10px #FFD700,
+                0 0 20px #FFD700;
+        }
+
+        .cell .o {
+            color: #00FFFF;
+            text-shadow:
+                0 0 10px #00FFFF,
+                0 0 20px #00FFFF;
+        }
+
+        /* Winning cells */
+        .cell.winner {
+            animation: winFlash 0.5s ease infinite;
+        }
+
+        .cell.winner .x {
+            text-shadow:
+                0 0 20px #FFD700,
+                0 0 40px #FFD700,
+                0 0 60px #FFA500;
+        }
+
+        .cell.winner .o {
+            text-shadow:
+                0 0 20px #00FFFF,
+                0 0 40px #00FFFF,
+                0 0 60px #00FFFF;
+        }
+
+        @keyframes winFlash {
+            0%, 100% {
+                background: #111;
+                border-color: #2121DE;
+            }
+            50% {
+                background: #222;
+                border-color: #4141FE;
+            }
+        }
+
+        /* Game message */
+        .message {
+            font-size: 1rem;
+            min-height: 40px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .message.win {
+            animation: celebration 0.5s ease infinite;
+        }
+
+        .message.win .winner-x {
+            color: #FFD700;
+            text-shadow:
+                0 0 10px #FFD700,
+                0 0 20px #FFD700;
+        }
+
+        .message.win .winner-o {
+            color: #00FFFF;
+            text-shadow:
+                0 0 10px #00FFFF,
+                0 0 20px #00FFFF;
+        }
+
+        .message.draw {
+            color: #FFB8FF;
+            text-shadow: 0 0 10px #FFB8FF;
+            animation: celebration 0.5s ease infinite;
+        }
+
+        @keyframes celebration {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        /* Play again button - Insert coin style */
+        .play-again {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.8rem;
+            padding: 15px 30px;
+            background: linear-gradient(180deg, #333 0%, #111 100%);
+            color: #FFD700;
+            border: 4px solid #FFD700;
+            border-radius: 4px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.2s ease;
+            box-shadow:
+                0 0 10px rgba(255, 215, 0, 0.3),
+                0 4px 0 #8B6914;
+            position: relative;
+            top: 0;
+        }
+
+        .play-again:hover {
+            background: linear-gradient(180deg, #444 0%, #222 100%);
+            box-shadow:
+                0 0 20px rgba(255, 215, 0, 0.5),
+                0 4px 0 #8B6914;
+            text-shadow: 0 0 10px #FFD700;
+        }
+
+        .play-again:active {
+            top: 4px;
+            box-shadow:
+                0 0 20px rgba(255, 215, 0, 0.5),
+                0 0 0 #8B6914;
+        }
+
+        .play-again.blink {
+            animation: buttonBlink 1s infinite;
+        }
+
+        @keyframes buttonBlink {
+            0%, 100% {
+                border-color: #FFD700;
+                color: #FFD700;
+            }
+            50% {
+                border-color: #FF0000;
+                color: #FF0000;
+            }
+        }
+
+        /* Footer */
+        .footer {
+            margin-top: 30px;
+            color: #2121DE;
+            font-size: 0.5rem;
+            letter-spacing: 1px;
+        }
+
+        /* Responsive design */
+        @media (max-width: 400px) {
+            .title {
+                font-size: 1.5rem;
+            }
+
+            .game-board {
+                grid-template-columns: repeat(3, 80px);
+                grid-template-rows: repeat(3, 80px);
+                gap: 6px;
+                padding: 10px;
+            }
+
+            .cell {
+                width: 80px;
+                height: 80px;
+                font-size: 2.5rem;
+            }
+
+            .scoreboard {
+                gap: 20px;
+            }
+
+            .score-box {
+                padding: 10px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="title">TIC-TAC-TOE</h1>
+        <p class="subtitle">ARCADE EDITION</p>
+
+        <div class="scoreboard">
+            <div class="score-box player-x">
+                <div class="score-label">PLAYER X</div>
+                <div class="score-value" id="score-x">0</div>
+            </div>
+            <div class="score-box player-o">
+                <div class="score-label">PLAYER O</div>
+                <div class="score-value" id="score-o">0</div>
+            </div>
+        </div>
+
+        <div class="turn-indicator" id="turn-indicator">
+            <span class="turn-text">PLAYER</span>
+            <span class="turn-player x" id="current-player">X</span>
+            <span class="turn-text">TURN</span>
+        </div>
+
+        <div class="game-board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+
+        <div class="message" id="message"></div>
+
+        <button class="play-again" id="play-again">PLAY AGAIN</button>
+
+        <div class="footer">INSERT COIN TO CONTINUE</div>
+    </div>
+
+    <script>
+        // Game state
+        const state = {
+            board: ['', '', '', '', '', '', '', '', ''],
+            currentPlayer: 'X',
+            gameActive: true,
+            scores: { X: 0, O: 0 }
+        };
+
+        // Winning combinations
+        const winPatterns = [
+            [0, 1, 2], // Top row
+            [3, 4, 5], // Middle row
+            [6, 7, 8], // Bottom row
+            [0, 3, 6], // Left column
+            [1, 4, 7], // Middle column
+            [2, 5, 8], // Right column
+            [0, 4, 8], // Diagonal
+            [2, 4, 6]  // Anti-diagonal
+        ];
+
+        // DOM elements
+        const cells = document.querySelectorAll('.cell');
+        const currentPlayerDisplay = document.getElementById('current-player');
+        const turnIndicator = document.getElementById('turn-indicator');
+        const messageDisplay = document.getElementById('message');
+        const playAgainBtn = document.getElementById('play-again');
+        const scoreXDisplay = document.getElementById('score-x');
+        const scoreODisplay = document.getElementById('score-o');
+
+        // Initialize game
+        function init() {
+            cells.forEach(cell => {
+                cell.addEventListener('click', handleCellClick);
+            });
+            playAgainBtn.addEventListener('click', resetGame);
+            updateScoreDisplay();
+        }
+
+        // Handle cell click
+        function handleCellClick(e) {
+            const cell = e.target.closest('.cell');
+            const index = parseInt(cell.dataset.index);
+
+            // Check if cell is already taken or game is over
+            if (state.board[index] !== '' || !state.gameActive) {
+                return;
+            }
+
+            // Place marker
+            state.board[index] = state.currentPlayer;
+            cell.innerHTML = `<span class="marker ${state.currentPlayer.toLowerCase()}">${state.currentPlayer}</span>`;
+            cell.classList.add('taken');
+
+            // Check for win or draw
+            const winResult = checkWin();
+            if (winResult) {
+                handleWin(winResult);
+            } else if (checkDraw()) {
+                handleDraw();
+            } else {
+                // Switch player
+                switchPlayer();
+            }
+        }
+
+        // Check for win
+        function checkWin() {
+            for (const pattern of winPatterns) {
+                const [a, b, c] = pattern;
+                if (state.board[a] &&
+                    state.board[a] === state.board[b] &&
+                    state.board[a] === state.board[c]) {
+                    return { winner: state.board[a], pattern };
+                }
+            }
+            return null;
+        }
+
+        // Check for draw
+        function checkDraw() {
+            return state.board.every(cell => cell !== '');
+        }
+
+        // Handle win
+        function handleWin(result) {
+            state.gameActive = false;
+            state.scores[result.winner]++;
+            updateScoreDisplay();
+
+            // Highlight winning cells
+            result.pattern.forEach(index => {
+                cells[index].classList.add('winner');
+            });
+
+            // Show win message
+            const winnerClass = result.winner === 'X' ? 'winner-x' : 'winner-o';
+            messageDisplay.innerHTML = `<span class="${winnerClass}">PLAYER ${result.winner} WINS!</span>`;
+            messageDisplay.className = 'message win';
+
+            // Hide turn indicator
+            turnIndicator.style.visibility = 'hidden';
+
+            // Make play again button blink
+            playAgainBtn.classList.add('blink');
+        }
+
+        // Handle draw
+        function handleDraw() {
+            state.gameActive = false;
+            messageDisplay.textContent = 'DRAW GAME!';
+            messageDisplay.className = 'message draw';
+
+            // Hide turn indicator
+            turnIndicator.style.visibility = 'hidden';
+
+            // Make play again button blink
+            playAgainBtn.classList.add('blink');
+        }
+
+        // Switch player
+        function switchPlayer() {
+            state.currentPlayer = state.currentPlayer === 'X' ? 'O' : 'X';
+            currentPlayerDisplay.textContent = state.currentPlayer;
+            currentPlayerDisplay.className = `turn-player ${state.currentPlayer.toLowerCase()}`;
+        }
+
+        // Update score display
+        function updateScoreDisplay() {
+            scoreXDisplay.textContent = state.scores.X;
+            scoreODisplay.textContent = state.scores.O;
+        }
+
+        // Reset game
+        function resetGame() {
+            // Reset state
+            state.board = ['', '', '', '', '', '', '', '', ''];
+            state.currentPlayer = 'X';
+            state.gameActive = true;
+
+            // Reset cells
+            cells.forEach(cell => {
+                cell.innerHTML = '';
+                cell.classList.remove('taken', 'winner');
+            });
+
+            // Reset displays
+            currentPlayerDisplay.textContent = 'X';
+            currentPlayerDisplay.className = 'turn-player x';
+            messageDisplay.textContent = '';
+            messageDisplay.className = 'message';
+            turnIndicator.style.visibility = 'visible';
+            playAgainBtn.classList.remove('blink');
+        }
+
+        // Start the game
+        init();
+    </script>
+</body>
+</html>
